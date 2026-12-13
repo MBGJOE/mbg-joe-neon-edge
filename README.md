@@ -62,4 +62,4 @@ Results not guaranteed. No indicator can promise profits. Past results, includin
 
 More in [DISCLAIMER.txt](DISCLAIMER.txt).
 
-Made by **MBG JOE** · Instagram [@mbgjoetv](https://www.instagram.com/mbgjoetv) · Discord: MBG JOE Investments
+Made by **MBG JOE** · Instagram [@mbgjoetv](https://www.instagram.com/mbgjoetv) · Questions: mbgjoe.business@gmail.com
