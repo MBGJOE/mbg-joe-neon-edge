@@ -1,7 +1,7 @@
 //@version=6
-indicator("MBG Joe Neon Edge (Free)", shorttitle = "MBG Free", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+indicator("MBG JOE Neon Edge (Free)", shorttitle = "MBG Free", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
 
-// MBG Joe Neon Edge (Free) - key levels and Fair Value Gap zones, labeled in plain English.
+// MBG JOE Neon Edge (Free) - key levels and Fair Value Gap zones, labeled in plain English.
 // The full version adds BUY/SELL signals with a 7-check grade, stop-loss and take-profit zones,
 // a TP1 then trailing-stop runner, CHOP-mode range scalps and a news pause:
 // mbgjoe.github.io/money-maker-

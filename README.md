@@ -1,8 +1,8 @@
-# MBG Joe Neon Edge
+# MBG JOE Neon Edge
 
 **Key levels, Fair Value Gap zones and graded BUY/SELL signals, labeled in plain English.** Chill neon on dark.
 
-![MBG Joe Neon Edge](img/neon-edge-mockup.png)
+![MBG JOE Neon Edge](img/neon-edge-mockup.png)
 <sub>Illustration of what the indicator draws. Not a real trade.</sub>
 
 ## Three rules
