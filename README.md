@@ -1,6 +1,6 @@
 # MBG JOE Neon Edge
 
-**Key levels, Fair Value Gap zones and graded BUY/SELL signals, labeled in plain English.** Chill neon on dark.
+**Key levels, Fair Value Gap zones and graded BUY/SELL signals, labeled in plain English.** Clean colors on dark.
 
 ![MBG JOE Neon Edge](img/neon-edge-mockup.png)
 <sub>Illustration of what the indicator draws. Not a real trade.</sub>
@@ -9,8 +9,8 @@
 
 | | |
 |---|---|
-| 🟢 **Mint = up** | support (floor), buy zones, BUY signals, profit targets |
-| 🩷 **Pink = down** | resistance (ceiling), sell zones, SELL signals, your stop loss |
+| 🟢 **Green = up** | support (floor), buy zones, BUY signals, profit targets |
+| 🔴 **Red = down** | resistance (ceiling), sell zones, SELL signals, your stop loss |
 | 🔵 **Read the newest label** | the NOW label tells you where price is and what's above and below |
 
 ## Free vs Full
@@ -21,13 +21,15 @@
 | Overnight, pre-market and after-hours highs and lows | ✅ | ✅ |
 | Fair Value Gap zones, IFVG flips, BAG labels, opening gaps | ✅ | ✅ |
 | NOW label | ✅ | ✅ |
-| BUY/SELL signals graded A+, A or B (7-check confluence) | | ✅ |
+| BUY/SELL signals graded A+, A or B (7-check confluence), 15m chart and up | | ✅ |
+| BEST ENTRY on every signal, with FILLED or "don't chase" | | ✅ |
 | Stop-loss and take-profit zones on every signal | | ✅ |
 | TP1 then trailing-stop runner aimed at TP2 | | ✅ |
-| Auto Day Trading / Scalping and Swing modes | | ✅ |
-| CHOP mode range scalps and news/volatility pause | | ✅ |
-| Alerts for signals, targets and stops | | ✅ |
-| Webull Desktop versions | | ✅ |
+| Settings tuned per chart size on 23 tickers, daily back to 2000 | | ✅ |
+| Signals pause in sideways markets and news spikes | | ✅ |
+| SIGNALS ONLY clean chart option | | ✅ |
+| Alerts for signals, entry fills, targets and stops | | ✅ |
+| Webull Desktop versions (4 files) | | ✅ |
 | How to Read and Setup Guide PDFs | ✅ | ✅ |
 
 **Get it:**
@@ -46,7 +48,7 @@
 
 ## Honest limits
 
-It doesn't predict the market. Zones and levels come from past price. Signals in the full version appear after a candle closes, so they react instead of guessing, and some trades will hit the stop.
+It doesn't predict the market. Zones and levels come from past price. Signals in the full version appear after a candle closes, so they react instead of guessing. Expect losing trades and losing streaks.
 
 ## License
 
