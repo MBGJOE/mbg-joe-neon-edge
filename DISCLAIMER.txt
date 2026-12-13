@@ -1,0 +1,10 @@
+MBG JOE NEON EDGE: DISCLAIMER
+
+Educational tool, not financial advice. Trading involves risk.
+
+- MBG Joe Neon Edge is a charting tool. It draws levels, zones and signals based on past price data. It does not predict the future.
+- Signals appear only after a candle closes. They react, they don't guess.
+- Some trades will hit the stop. Losses are part of trading.
+- Nothing in this indicator, its guides, or anything from MBG JOE is personalized investment advice or a recommendation to buy or sell anything.
+- You are responsible for your own trades. Never trade money you can't afford to lose.
+- No results are promised. Past behavior of any market or setup does not guarantee future results.

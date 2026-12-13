@@ -1,0 +1,276 @@
+//@version=6
+indicator("MBG Joe Neon Edge (Free)", shorttitle = "MBG Free", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// MBG Joe Neon Edge (Free) - key levels and Fair Value Gap zones, labeled in plain English.
+// The full version adds BUY/SELL signals with a 7-check grade, stop-loss and take-profit zones,
+// a TP1 then trailing-stop runner, CHOP-mode range scalps and a news pause:
+// mbgjoe.github.io/money-maker-
+// Free for personal use. Educational tool, not financial advice. Trading involves risk.
+
+// ============ Chill neon palette ============
+MINT = #3DFFB5   // buy / support / profit
+PINK = #FF4FA3   // sell / resistance / risk
+CYAN = #3DE8FF   // info, opening gap, NOW label
+YEL  = #FFE45C   // trailing stop
+PURP = #B794FF   // overnight / pre-market / after-hours
+MIDC = #C9D1FF   // zone 50% line
+TXT  = #0D1021   // dark text on bright labels
+
+// ============ Settings ============
+gL = "Key Levels"
+showDay   = input.bool(true, "Previous Day High/Low (PDH/PDL)", group = gL)
+showWeek  = input.bool(true, "Previous Week High/Low (PWH/PWL)", group = gL)
+showMonth = input.bool(true, "Previous Month High/Low (PMH/PML)", group = gL)
+showQtr   = input.bool(true, "Previous Quarter High/Low (PQH/PQL)", group = gL)
+showHalf  = input.bool(true, "Previous Half-Year High/Low (PHYH/PHYL)", group = gL)
+showYear  = input.bool(true, "Previous Year High/Low (PYH/PYL)", group = gL)
+showSess  = input.bool(true, "Overnight / Pre-Market / After-Hours highs & lows (intraday)", group = gL)
+
+gZ = "Zones"
+showFvg   = input.bool(true, "Fair Value Gaps (FVG / IFVG / BAG)", group = gZ)
+minGapAtr = input.float(0.3, "Min gap size (x ATR)", step = 0.05, group = gZ)
+bagMult   = input.float(1.0, "BAG (Breakaway Gap): move past gap (x ATR)", step = 0.1, group = gZ)
+maxZones  = input.int(20, "Max active zones", minval = 2, maxval = 60, group = gZ)
+showOg    = input.bool(true, "Opening Gap (intraday)", group = gZ)
+
+// ============ Core values ============
+atr     = ta.atr(14)
+tfSec   = timeframe.in_seconds()
+isIntra = timeframe.isintraday
+closed  = barstate.isconfirmed
+
+fmt(float p) =>
+    str.tostring(p, format.mintick)
+
+// ============ Previous period highs / lows ============
+prevHL(string tf) =>
+    request.security(syminfo.tickerid, tf, [high[1], low[1]], lookahead = barmerge.lookahead_on)
+
+[pdh, pdl] = prevHL("D")
+[pwh, pwl] = prevHL("W")
+[pmh, pml] = prevHL("M")
+[pqh, pql] = prevHL("3M")
+[phh, phl] = prevHL("6M")
+[pyh, pyl] = prevHL("12M")
+prevDayClose = request.security(syminfo.tickerid, "D", close[1], lookahead = barmerge.lookahead_on)
+
+// bar where each level started (so its line starts there)
+startOf(float v) =>
+    var int s = na
+    if not na(v) and (na(s) or v != v[1])
+        s := bar_index
+    s
+
+sPDH = startOf(pdh)
+sPDL = startOf(pdl)
+sPWH = startOf(pwh)
+sPWL = startOf(pwl)
+sPMH = startOf(pmh)
+sPML = startOf(pml)
+sPQH = startOf(pqh)
+sPQL = startOf(pql)
+sPHH = startOf(phh)
+sPHL = startOf(phl)
+sPYH = startOf(pyh)
+sPYL = startOf(pyl)
+
+// level only makes sense if its period is at least the chart's candle size
+okTf(string tf) =>
+    timeframe.in_seconds(tf) >= tfSec
+
+// ============ Session highs / lows (New York time) ============
+sessHL(string sess) =>
+    bool inS = not na(time(timeframe.period, sess, "America/New_York"))
+    var float hi = na
+    var float lo = na
+    var int st = na
+    if inS and not inS[1]
+        hi := high
+        lo := low
+        st := bar_index
+    else if inS
+        hi := math.max(hi, high)
+        lo := math.min(lo, low)
+    [hi, lo, st, inS]
+
+[onH, onL, onS, inOn] = sessHL("2000-0400")
+[prH, prL, prS, inPre] = sessHL("0400-0930")
+[ahH, ahL, ahS, inAh] = sessHL("1600-2000")
+
+// ============ Fair Value Gap zones ============
+type Zone
+    box bx
+    line mid
+    float top
+    float bot
+    bool bull
+    bool inv
+
+var Zone[] zones = array.new<Zone>()
+
+newZone(float t, float b, bool bull, int left, string txt) =>
+    color c = bull ? MINT : PINK
+    box bx = box.new(left, t, bar_index + 3, b, border_color = c, border_width = 1, bgcolor = color.new(c, 86), text = txt, text_color = color.new(c, 15), text_size = size.tiny, text_halign = text.align_right, text_valign = text.align_top)
+    line m = line.new(left, (t + b) / 2, bar_index + 3, (t + b) / 2, color = color.new(MIDC, 30), style = line.style_dashed, width = 1)
+    Zone.new(bx, m, t, b, bull, false)
+
+minGap = minGapAtr * atr
+if showFvg and closed and bar_index > 2
+    // bullish FVG: candle 3 low above candle 1 high
+    if low > high[2] and low - high[2] >= minGap
+        float zt = low
+        float zb = high[2]
+        bool bag = close - zt >= bagMult * atr
+        zones.push(newZone(zt, zb, true, bar_index - 1, bag ? "BAG (Breakaway Gap)" : "BUY ZONE (FVG)"))
+        label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move up, may not come back" : "BUY ZONE - FVG (Fair Value Gap) support", style = label.style_label_down, color = MINT, textcolor = TXT, size = size.small)
+        alert(syminfo.ticker + ": new BUY ZONE (FVG) " + fmt(zb) + " - " + fmt(zt), alert.freq_once_per_bar_close)
+    // bearish FVG: candle 3 high below candle 1 low
+    if high < low[2] and low[2] - high >= minGap
+        float zt = low[2]
+        float zb = high
+        bool bag = zb - close >= bagMult * atr
+        zones.push(newZone(zt, zb, false, bar_index - 1, bag ? "BAG (Breakaway Gap)" : "SELL ZONE (FVG)"))
+        label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move down, may not come back" : "SELL ZONE - FVG (Fair Value Gap) resistance", style = label.style_label_down, color = PINK, textcolor = TXT, size = size.small)
+        alert(syminfo.ticker + ": new SELL ZONE (FVG) " + fmt(zb) + " - " + fmt(zt), alert.freq_once_per_bar_close)
+
+// update zones: flip to IFVG when price CLOSES through, end when an IFVG breaks too
+if closed and zones.size() > 0
+    for i = zones.size() - 1 to 0
+        Zone z = zones.get(i)
+        bool done = false
+        if z.bull and not z.inv and close < z.bot
+            z.inv := true
+            z.bx.set_border_color(PINK)
+            z.bx.set_bgcolor(color.new(PINK, 80))
+            z.bx.set_text("SELL ZONE (IFVG)")
+            z.bx.set_text_color(color.new(PINK, 15))
+            label.new(bar_index, z.top, "SELL ZONE - IFVG (Inverse FVG): broken support, now resistance", style = label.style_label_down, color = PINK, textcolor = TXT, size = size.small)
+        else if not z.bull and not z.inv and close > z.top
+            z.inv := true
+            z.bx.set_border_color(MINT)
+            z.bx.set_bgcolor(color.new(MINT, 80))
+            z.bx.set_text("BUY ZONE (IFVG)")
+            z.bx.set_text_color(color.new(MINT, 15))
+            label.new(bar_index, z.top, "BUY ZONE - IFVG (Inverse FVG): broken resistance, now support", style = label.style_label_down, color = MINT, textcolor = TXT, size = size.small)
+        else if z.bull and z.inv and close > z.top
+            done := true
+        else if not z.bull and z.inv and close < z.bot
+            done := true
+        if done
+            z.bx.set_right(bar_index)
+            z.mid.set_x2(bar_index)
+            zones.remove(i)
+        else
+            z.bx.set_right(bar_index + 3)
+            z.mid.set_x2(bar_index + 3)
+    while zones.size() > maxZones
+        zones.shift()
+
+// ============ Opening gap (intraday) ============
+newDay = timeframe.change("D")
+var box og = na
+var bool ogLive = false
+var bool ogUp = false
+var float ogFill = na
+if isIntra and newDay
+    if ogLive
+        og.set_right(bar_index)
+    ogLive := false
+    if showOg and not na(prevDayClose)
+        float gt = math.max(open, prevDayClose)
+        float gb = math.min(open, prevDayClose)
+        if gt > gb
+            og := box.new(bar_index, gt, bar_index + 3, gb, border_color = CYAN, bgcolor = color.new(CYAN, 88), text = "OPENING GAP", text_color = color.new(CYAN, 15), text_size = size.tiny, text_halign = text.align_right, text_valign = text.align_top)
+            label.new(bar_index, gt, "Opening Gap - price often comes back to fill it", style = label.style_label_down, color = CYAN, textcolor = TXT, size = size.small)
+            ogLive := true
+            ogUp := open > prevDayClose
+            ogFill := prevDayClose
+else if ogLive and closed
+    bool filled = ogUp ? low <= ogFill : high >= ogFill
+    if filled
+        og.set_right(bar_index)
+        ogLive := false
+    else
+        og.set_right(bar_index + 3)
+
+// ============ Level lines + NOW label (redrawn on the latest candle) ============
+var line[] lvLines = array.new<line>()
+var label[] lvLabels = array.new<label>()
+var string[] lvKeys = array.new<string>()
+var float[] lvPrices = array.new<float>()
+var label nowLb = na
+
+drawLevel(bool show, string key, string name, float price, int st) =>
+    if show and not na(price)
+        bool isRes = price >= close
+        color c = isRes ? PINK : MINT
+        int x1 = math.max(nz(st, bar_index - 50), bar_index - 4500)
+        lvLines.push(line.new(x1, price, bar_index + 6, price, color = c, style = line.style_dashed, width = 1))
+        lvLabels.push(label.new(bar_index + 6, price, key + " (" + name + ") " + fmt(price) + (isRes ? " - resistance (ceiling)" : " - support (floor)"), style = label.style_label_left, color = c, textcolor = TXT, size = size.small))
+        lvKeys.push(key)
+        lvPrices.push(price)
+
+drawSess(bool show, string key, string name, float price, int st, bool live) =>
+    if show and not na(price)
+        int x1 = math.max(nz(st, bar_index - 50), bar_index - 4500)
+        lvLines.push(line.new(x1, price, bar_index + 6, price, color = PURP, style = line.style_dotted, width = 1))
+        lvLabels.push(label.new(bar_index + 6, price, key + " (" + name + (live ? ", so far" : "") + ") " + fmt(price), style = label.style_label_left, color = PURP, textcolor = TXT, size = size.small))
+
+if barstate.islast
+    for l in lvLines
+        l.delete()
+    for b in lvLabels
+        b.delete()
+    lvLines.clear()
+    lvLabels.clear()
+    lvKeys.clear()
+    lvPrices.clear()
+
+    drawLevel(showDay and okTf("D"), "PDH", "Previous Day High", pdh, sPDH)
+    drawLevel(showDay and okTf("D"), "PDL", "Previous Day Low", pdl, sPDL)
+    drawLevel(showWeek and okTf("W"), "PWH", "Previous Week High", pwh, sPWH)
+    drawLevel(showWeek and okTf("W"), "PWL", "Previous Week Low", pwl, sPWL)
+    drawLevel(showMonth and okTf("M"), "PMH", "Previous Month High", pmh, sPMH)
+    drawLevel(showMonth and okTf("M"), "PML", "Previous Month Low", pml, sPML)
+    drawLevel(showQtr and okTf("3M"), "PQH", "Previous Quarter High", pqh, sPQH)
+    drawLevel(showQtr and okTf("3M"), "PQL", "Previous Quarter Low", pql, sPQL)
+    drawLevel(showHalf and okTf("6M"), "PHYH", "Previous Half-Year High", phh, sPHH)
+    drawLevel(showHalf and okTf("6M"), "PHYL", "Previous Half-Year Low", phl, sPHL)
+    drawLevel(showYear and okTf("12M"), "PYH", "Previous Year High", pyh, sPYH)
+    drawLevel(showYear and okTf("12M"), "PYL", "Previous Year Low", pyl, sPYL)
+
+    bool sessOk = showSess and isIntra and tfSec <= 3600
+    drawSess(sessOk, "ONH", "Overnight High", onH, onS, inOn)
+    drawSess(sessOk, "ONL", "Overnight Low", onL, onS, inOn)
+    drawSess(sessOk, "PreH", "Pre-Market High", prH, prS, inPre)
+    drawSess(sessOk, "PreL", "Pre-Market Low", prL, prS, inPre)
+    drawSess(sessOk, "AHH", "After-Hours High", ahH, ahS, inAh)
+    drawSess(sessOk, "AHL", "After-Hours Low", ahL, ahS, inAh)
+
+    // NOW summary
+    string status = ""
+    string inZone = ""
+    if zones.size() > 0
+        for z in zones
+            if close >= z.bot and close <= z.top and inZone == ""
+                bool actsBull = z.bull != z.inv
+                inZone := actsBull ? "NOW: price inside BUY ZONE (" + fmt(z.bot) + "-" + fmt(z.top) + ") - watch for support" : "NOW: price inside SELL ZONE (" + fmt(z.bot) + "-" + fmt(z.top) + ") - watch for resistance"
+    if inZone != ""
+        status := inZone
+    else
+        string upTxt = "no key level above"
+        string dnTxt = "no key level below"
+        float bestUp = na
+        float bestDn = na
+        if lvPrices.size() > 0
+            for i = 0 to lvPrices.size() - 1
+                float p = lvPrices.get(i)
+                if p >= close and (na(bestUp) or p < bestUp)
+                    bestUp := p
+                    upTxt := lvKeys.get(i) + " " + fmt(p) + " resistance above"
+                if p < close and (na(bestDn) or p > bestDn)
+                    bestDn := p
+                    dnTxt := lvKeys.get(i) + " " + fmt(p) + " support below"
+        status := "NOW: between " + dnTxt + " and " + upTxt
+    label.delete(nowLb)
+    nowLb := label.new(bar_index + 2, high, status, style = label.style_label_lower_left, color = CYAN, textcolor = TXT, size = size.small)
