@@ -1,0 +1,40 @@
+name: Team auto-merge
+# The AI team's pull requests (review/* and fix/* branches) merge by themselves when they only touch
+# the free indicator, images or docs. Anything else (this file, other .github settings, the license,
+# the disclaimer) waits for the owner. The owner gets an email either way (GitHub notifies on the comment).
+# No branch code is run here: the file list comes from the GitHub API.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: team-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  decide:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.head_ref, 'review/') || startsWith(github.head_ref, 'fix/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge if only the indicator, images or docs changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
+          cat files.txt
+          bad=$(grep -Ev '^(free/[^/]+\.pine|img/[^/]+\.(png|jpg|gif)|README\.md)$' files.txt || true)
+          if [ -n "$bad" ]; then
+            gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "⏸ **Needs your OK**: this touches $(echo $bad | tr '\n' ' '). Reply **merge** or tell Claude **merge $PR**."
+            exit 0
+          fi
+          gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "✅ **Merged automatically**: only the free indicator, images or docs changed. Tell Claude if you want anything changed or undone."
