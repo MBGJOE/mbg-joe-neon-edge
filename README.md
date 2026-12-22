@@ -46,6 +46,8 @@
 3. Click **Pine Editor** at the bottom, delete what's there and paste.
 4. Click **Save**, then **Add to chart**.
 
+**Clean View** is on by default: you see only the 3 nearest zones that don't overlap, finished zones disappear, and each note (new gap, opening gap) shows once on its newest spot. Turn it off in Settings to see every zone.
+
 ## Honest limits
 
 It doesn't predict the market. Zones and levels come from past price. Signals in the full version appear after a candle closes, so they react instead of guessing. Expect losing trades and losing streaks.

@@ -37,6 +37,8 @@ minGapAtr = input.float(0.3, "Min gap size (x ATR)", step = 0.05, group = gZ)
 bagMult   = input.float(1.0, "BAG (Breakaway Gap): move past gap (x ATR)", step = 0.1, group = gZ)
 maxZones  = input.int(20, "Max active zones", minval = 2, maxval = 60, group = gZ)
 showOg    = input.bool(true, "Opening Gap (intraday)", group = gZ)
+cleanView = input.bool(true, "CLEAN VIEW (nearest zones only, no overlaps, each note shown once)", group = gZ)
+visZones  = input.int(3, "Zones shown in Clean View", minval = 1, maxval = 10, group = gZ)
 
 // ============ Core values ============
 atr     = ta.atr(14)
@@ -112,6 +114,12 @@ type Zone
     bool inv
 
 var Zone[] zones = array.new<Zone>()
+var label lastBuyLbl = na
+var label lastSellLbl = na
+var label lastOgLbl = na
+
+zoneColor(Zone z) =>
+    z.inv ? (z.bull ? SIF_C : BIF_C) : (z.bull ? BZ_C : SZ_C)
 
 newZone(float t, float b, bool bull, int left, string txt) =>
     color c = bull ? BZ_C : SZ_C
@@ -127,7 +135,9 @@ if showFvg and closed and bar_index > 2
         float zb = high[2]
         bool bag = close - zt >= bagMult * atr
         zones.push(newZone(zt, zb, true, bar_index - 1, bag ? "BAG (Breakaway Gap)" : "BUY ZONE (FVG)"))
-        label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move up, may not come back" : "BUY ZONE - FVG (Fair Value Gap) support", style = label.style_label_down, color = BZ_C, textcolor = TXT, size = size.small)
+        if cleanView
+            label.delete(lastBuyLbl)
+        lastBuyLbl := label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move up, may not come back" : "BUY ZONE - FVG (Fair Value Gap) support", style = label.style_label_down, color = BZ_C, textcolor = TXT, size = size.small)
         alert(syminfo.ticker + ": new BUY ZONE (FVG) " + fmt(zb) + " - " + fmt(zt), alert.freq_once_per_bar_close)
     // bearish FVG: candle 3 high below candle 1 low
     if high < low[2] and low[2] - high >= minGap
@@ -135,7 +145,9 @@ if showFvg and closed and bar_index > 2
         float zb = high
         bool bag = zb - close >= bagMult * atr
         zones.push(newZone(zt, zb, false, bar_index - 1, bag ? "BAG (Breakaway Gap)" : "SELL ZONE (FVG)"))
-        label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move down, may not come back" : "SELL ZONE - FVG (Fair Value Gap) resistance", style = label.style_label_down, color = SZ_C, textcolor = TXT, size = size.small)
+        if cleanView
+            label.delete(lastSellLbl)
+        lastSellLbl := label.new(bar_index - 1, zt, bag ? "BAG (Breakaway Gap) - strong move down, may not come back" : "SELL ZONE - FVG (Fair Value Gap) resistance", style = label.style_label_down, color = SZ_C, textcolor = TXT, size = size.small)
         alert(syminfo.ticker + ": new SELL ZONE (FVG) " + fmt(zb) + " - " + fmt(zt), alert.freq_once_per_bar_close)
 
 // update zones: flip to IFVG when price CLOSES through, end when an IFVG breaks too
@@ -149,14 +161,16 @@ if closed and zones.size() > 0
             z.bx.set_bgcolor(color.new(SIF_C, 80))
             z.bx.set_text("SELL ZONE (IFVG)")
             z.bx.set_text_color(color.new(SIF_C, 15))
-            label.new(bar_index, z.top, "SELL ZONE - IFVG (Inverse FVG): broken support, now resistance", style = label.style_label_down, color = SIF_C, textcolor = TXT, size = size.small)
+            if not cleanView
+                label.new(bar_index, z.top, "SELL ZONE - IFVG (Inverse FVG): broken support, now resistance", style = label.style_label_down, color = SIF_C, textcolor = TXT, size = size.small)
         else if not z.bull and not z.inv and close > z.top
             z.inv := true
             z.bx.set_border_color(BIF_C)
             z.bx.set_bgcolor(color.new(BIF_C, 80))
             z.bx.set_text("BUY ZONE (IFVG)")
             z.bx.set_text_color(color.new(BIF_C, 15))
-            label.new(bar_index, z.top, "BUY ZONE - IFVG (Inverse FVG): broken resistance, now support", style = label.style_label_down, color = BIF_C, textcolor = TXT, size = size.small)
+            if not cleanView
+                label.new(bar_index, z.top, "BUY ZONE - IFVG (Inverse FVG): broken resistance, now support", style = label.style_label_down, color = BIF_C, textcolor = TXT, size = size.small)
         else if z.bull and z.inv and close > z.top
             done := true
         else if not z.bull and z.inv and close < z.bot
@@ -164,12 +178,40 @@ if closed and zones.size() > 0
         if done
             z.bx.set_right(bar_index)
             z.mid.set_x2(bar_index)
+            if cleanView
+                z.bx.delete()
+                z.mid.delete()
             zones.remove(i)
         else
             z.bx.set_right(bar_index + 3)
             z.mid.set_x2(bar_index + 3)
     while zones.size() > maxZones
-        zones.shift()
+        Zone old = zones.shift()
+        if cleanView
+            old.bx.delete()
+            old.mid.delete()
+
+// Clean View: show only the nearest zones that do not overlap, hide the rest (signals unchanged)
+if cleanView and barstate.islast and zones.size() > 0
+    float[] dist = array.new<float>()
+    for z in zones
+        dist.push(close > z.top ? close - z.top : close < z.bot ? z.bot - close : 0.0)
+    int[] idx = dist.sort_indices(order.ascending)
+    Zone[] shown = array.new<Zone>()
+    for k in idx
+        Zone z = zones.get(k)
+        bool clash = false
+        for s in shown
+            if z.top > s.bot and z.bot < s.top
+                clash := true
+        bool show = not clash and shown.size() < visZones
+        color c = zoneColor(z)
+        if show
+            shown.push(z)
+        z.bx.set_border_color(show ? c : color.new(c, 100))
+        z.bx.set_bgcolor(show ? color.new(c, z.inv ? 80 : 86) : color.new(c, 100))
+        z.bx.set_text_color(show ? color.new(c, 15) : color.new(c, 100))
+        z.mid.set_color(show ? color.new(MIDC, 30) : color.new(MIDC, 100))
 
 // ============ Opening gap (intraday) ============
 newDay = timeframe.change("D")
@@ -185,8 +227,12 @@ if isIntra and newDay
         float gt = math.max(open, prevDayClose)
         float gb = math.min(open, prevDayClose)
         if gt > gb
+            if cleanView
+                box.delete(og)
             og := box.new(bar_index, gt, bar_index + 3, gb, border_color = GAP_C, bgcolor = color.new(GAP_C, 88), text = "OPENING GAP", text_color = color.new(GAP_C, 15), text_size = size.tiny, text_halign = text.align_right, text_valign = text.align_top)
-            label.new(bar_index, gt, "Opening Gap - price often comes back to fill it", style = label.style_label_down, color = GAP_C, textcolor = TXT, size = size.small)
+            if cleanView
+                label.delete(lastOgLbl)
+            lastOgLbl := label.new(bar_index, gt, "Opening Gap - price often comes back to fill it", style = label.style_label_down, color = GAP_C, textcolor = TXT, size = size.small)
             ogLive := true
             ogUp := open > prevDayClose
             ogFill := prevDayClose
