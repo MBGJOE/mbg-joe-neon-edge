@@ -21,7 +21,7 @@
 | Overnight, pre-market and after-hours highs and lows | ✅ | ✅ |
 | Fair Value Gap zones, IFVG flips, BAG labels, opening gaps | ✅ | ✅ |
 | NOW label | ✅ | ✅ |
-| BUY/SELL signals graded A+, A or B (7-check confluence), 15m chart and up | | ✅ |
+| BUY/SELL signals graded A+, A or B (7-check confluence), 15m chart and up. In our longest tests only the daily signals held up; treat 15m and 1h as practice | | ✅ |
 | BEST ENTRY on every signal, with FILLED or "don't chase" | | ✅ |
 | Stop-loss and take-profit zones on every signal | | ✅ |
 | TP1 then trailing-stop runner aimed at TP2 | | ✅ |
